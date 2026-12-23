@@ -1,4 +1,4 @@
 interface:
   display_name: "Редактор Soft Skills"
-  short_description: "Открывай карточки Soft Skills и проверяй правки"
-  default_prompt: "Используй $manage-soft-skills, чтобы подготовить правку в Soft Skills и проверить её без публикации."
+  short_description: "Проверяй сценарии и готовь правки через API"
+  default_prompt: "Используй $manage-soft-skills, чтобы проверить сценарии Soft Skills и предложить исправления без сохранения."

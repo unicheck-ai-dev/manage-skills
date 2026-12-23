@@ -22,6 +22,7 @@ class OperatorTest(unittest.TestCase):
         self.redirect = api.LOGIN + "?next=/authorize"
         self.form_status = 302
         self.status = 200
+        self.results = {}
         self.client = self.enterContext(
             httpx.Client(base_url=ORIGIN, transport=httpx.MockTransport(self.respond))
         )
@@ -68,12 +69,92 @@ class OperatorTest(unittest.TestCase):
         self.assertEqual(request.headers["origin"], ORIGIN)
         if path == api.API + "/auth/logout":
             return httpx.Response(204)
+        if path in self.results:
+            return httpx.Response(200, json=self.results[path])
         return httpx.Response(self.status, json={"seq": 7} if self.status == 200 else {"detail": "private"})
 
     def test_scoped_login_request_and_logout(self):
         self.assertEqual(api.request(self.client, "get", "items?expectedSeq=7"), {"seq": 7})
         self.assertEqual(self.requests[-2].url.raw_path, b"/api/soft-skills/v1/operator/items?expectedSeq=7")
         self.assertEqual(self.requests[-1].url.path, api.API + "/auth/logout")
+
+    def test_scenarios_compare_pinned_versions_in_one_session(self):
+        root = api.API + "/operator/"
+        self.results[root + "items"] = [
+            {"kind": "scenario", "key": "demo-a", "publishedRevisionId": "a", "headRevisionId": "a"},
+            {"kind": "scenario", "key": "demo-b", "publishedRevisionId": "b", "headRevisionId": "c"},
+            {"kind": "scenario", "key": "demo-c", "publishedRevisionId": None, "headRevisionId": "d"},
+            {"kind": "skeleton", "key": "demo-a"},
+            {"kind": "scenario", "key": "other"},
+        ]
+        for version, rid in enumerate("abcd", 1):
+            self.results[root + "revisions/" + rid] = {
+                "id": rid,
+                "version": version,
+                "author": "private",
+                "body": {"ru": {"title": "Задача", "npcs": [rid]}, "en": {"title": "Task", "npcs": [rid]}},
+            }
+        result = api.request(self.client, "scenarios", "DEMO", fields=["npcs"])
+        self.assertEqual(list(result["scenarios"]), ["demo-a", "demo-b", "demo-c"])
+        a, b, c = result["scenarios"].values()
+        self.assertEqual(set(a), {"published"})
+        self.assertEqual(b["published"]["version"], 2)
+        self.assertEqual(b["draft"]["body"]["en"], {"npcs": ["c"]})
+        self.assertEqual(c["draft"]["body"]["ru"], {"npcs": ["d"]})
+        self.assertNotIn("published", c)
+        self.assertNotIn("private", json.dumps(result))
+        self.assertEqual([r.url.path for r in self.requests].count(api.LOGIN), 2)
+        ops = [r for r in self.requests if r.url.path.startswith(root)]
+        self.assertTrue(all(r.method == "GET" for r in ops))
+        self.assertEqual(ops[1].url.query, b"expectedSeq=7")
+        self.assertEqual(sum("/revisions/" in r.url.path for r in ops), 4)
+        self.assertEqual(self.requests[-1].url.path, api.API + "/auth/logout")
+
+    def test_invalid_revision_stops_the_batch_and_signs_out(self):
+        self.results[api.API + "/operator/items"] = [
+            {"kind": "scenario", "key": "item", "publishedRevisionId": "../other", "headRevisionId": "a"}
+        ]
+        with self.assertRaisesRegex(SystemExit, "Invalid revision"):
+            api.request(self.client, "scenarios", None)
+        self.assertEqual(self.requests[-2].url.path, api.API + "/operator/items")
+        self.assertEqual(self.requests[-1].url.path, api.API + "/auth/logout")
+
+    def test_personal_test_reads(self):
+        for route in [
+            "agent-tests",
+            "agent-tests/abc",
+            "agent-tests/examples",
+            "tries?summary=true",
+            "tries/abc",
+            "tries/abc/case",
+        ]:
+            api.request(self.client, "get", route)
+            self.assertEqual(self.requests[-2].method, "GET")
+            self.assertEqual(self.requests[-2].url.raw_path.decode(), api.API + "/operator/" + route)
+
+    def test_only_confirmed_runs_and_no_candidate_credentials(self):
+        for route in ["tries", "agent-tests", "drafts/publish", "tries/abc/token"]:
+            with self.assertRaises(SystemExit):
+                api.request(self.client, "run", route, {"requestKey": "unique"})
+        self.vault.get_password.assert_not_called()
+        for payload in [{"confirm": True}, {"confirm": "true", "requestKey": "unique"}]:
+            with self.assertRaises(SystemExit):
+                api.request(self.client, "run", "tries", payload)
+        payload = {"requestKey": "unique", "confirm": True}
+        for route in ["drafts/publish", "tries/abc/token"]:
+            with self.assertRaises(SystemExit):
+                api.request(self.client, "run", route, payload)
+        self.results[api.API + "/operator/tries"] = {
+            "id": "test",
+            "status": "created",
+            "candidateLink": "private",
+            "candidateToken": "secret",
+        }
+        result = api.request(self.client, "run", "tries", payload)
+        self.assertEqual(result, {"id": "test", "status": "created"})
+        self.assertEqual(json.loads(self.requests[-2].content), {"requestKey": "unique"})
+        api.request(self.client, "run", "agent-tests", payload)
+        self.assertEqual(json.loads(self.requests[-2].content), payload)
 
     def test_stale_save_is_not_replayed_or_echoed(self):
         self.status = 409

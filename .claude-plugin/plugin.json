@@ -1,7 +1,7 @@
 {
   "name": "unicheck-skills",
-  "description": "Prepare and review Unicheck Soft Skills content in the manager’s browser or via the operator API.",
-  "version": "0.3.1",
+  "description": "Review and edit Unicheck Soft Skills scenarios, skills and prompts through the operator API.",
+  "version": "0.4.0",
   "author": {
     "name": "Unicheck"
   }

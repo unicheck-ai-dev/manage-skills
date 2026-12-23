@@ -1,63 +1,60 @@
 # Unicheck Manage Skills
 
-Agent skills for managers working with Unicheck products. [Manage Soft Skills](skills/manage-soft-skills/SKILL.md)
-helps prepare and review skills, scenario skeletons, scenarios, and prompts in Soft Skills.
-[Author Library Scenario](skills/author-library-scenario/SKILL.md) guides bilingual scenario authoring, preview,
-and private test interviews in Django Admin.
+[Manage Soft Skills](skills/manage-soft-skills/SKILL.md) helps managers review and edit bilingual
+scenarios, skeletons, skills and prompts, compare versions and inspect personal tests in Unicheck
+and SkillScreen. Install the plugin and describe the task in a new conversation.
 
-## Start with a task
+> Посмотри наши сценарии DEMO. Проверь, везде ли старший коллега доступен для консультации.
+> Где нет — подготовь исправления.
 
-[Install the skills](#install), then tell the assistant what you need in your own words. Here is one example.
+The assistant reads the library through the operator API and returns findings and suggested wording.
+It uses stage for reads unless you select another environment. For production, specify Unicheck or
+SkillScreen. Saving shared drafts and running paid tests require your approval for that environment.
+You control publication in Django Admin. The assistant opens a browser only if you ask.
 
-> На stage найди сценарий про поставщика в Soft Skills. Покажи, что видит студент и что он
-> может выяснить у коллеги. Предложи два варианта первой реплики. Ничего не сохраняй.
+## Connect once
 
-With a browser tool, the assistant opens the right admin page and uses your existing session.
-If prompted, sign in yourself in the browser the assistant opened. Keep passwords, one-time codes,
-cookies and interview links out of chat. No terminal commands or separate API setup are needed after
-installation for this workflow.
+Use a trusted computer with an employee account that has Soft Skills content access. The assistant
+uses the system credential store under your OS account. Access configured with version 0.3.0 or
+0.3.1 still works. If no account is saved, the assistant gives you one command to run in a private
+terminal for the selected environment. Enter both values there, then ask the assistant to continue.
+Keep credentials, cookies and interview links out of chat.
 
-If the assistant cannot control a browser, it can still prepare a proposal from anonymized fields.
-Manage Soft Skills can also use an [optional operator API connection](skills/manage-soft-skills/references/operator-api.md).
-Saving a shared draft and starting paid tests require your approval. A publisher confirms publication in Django Admin.
+The bundled client needs network access and either uv or Python 3.11+ with its two dependencies.
+See [connection and troubleshooting](skills/manage-soft-skills/references/operator-api.md).
+You can also ask for wording suggestions using anonymized inputs without connecting an account.
 
 ## Install
 
 ### Codex plugin
 
 In Codex, open **Plugins**, add `unicheck-ai-dev/manage-skills` as a marketplace, and install
-`unicheck-skills` from the `unicheck` marketplace. The equivalent terminal commands are:
+`unicheck-skills` from the `unicheck` marketplace. To select the skill explicitly in a new session,
+type `$unicheck-skills:manage-soft-skills`.
+
+The equivalent commands for a CLI installation are
 
 ```sh
 codex plugin marketplace add unicheck-ai-dev/manage-skills
 codex plugin add unicheck-skills@unicheck
 ```
 
-In a new session, describe the task. To select a skill explicitly, type `$unicheck-skills:manage-soft-skills` or
-`$unicheck-skills:author-library-scenario`.
-
 ### Claude Code plugin
-
-Run these commands inside Claude Code:
 
 ```text
 /plugin marketplace add https://github.com/unicheck-ai-dev/manage-skills.git
 /plugin install unicheck-skills@unicheck
 ```
 
-In a new session, describe the task. To select a skill explicitly, run `/unicheck-skills:manage-soft-skills` or
-`/unicheck-skills:author-library-scenario`.
+In a new session, describe your task or run `/unicheck-skills:manage-soft-skills`.
 
 ### Standalone skill
 
-With Node.js 22.20 or newer, run:
+With Node.js 22.20 or newer, run the following command. Keep only the agents you use.
 
 ```sh
-npx skills add unicheck-ai-dev/manage-skills --skill manage-soft-skills author-library-scenario --agent codex claude-code --global
+npx skills add unicheck-ai-dev/manage-skills --skill manage-soft-skills --agent codex claude-code --global
 ```
 
-Keep the agents you use after `--agent`, or omit that flag to choose from the supported agents.
-Omit `--global` to install in the current project only.
-
-To select a standalone skill explicitly, use `$manage-soft-skills` or `$author-library-scenario` in Codex,
-or `/manage-soft-skills` or `/author-library-scenario` in Claude Code.
+Version 0.4.0 combines scenario authoring and library management in one skill. If you previously
+installed `author-library-scenario` separately, disable that copy to avoid its older browser workflow.

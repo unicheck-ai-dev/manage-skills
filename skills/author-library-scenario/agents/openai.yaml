@@ -1,4 +1,0 @@
-interface:
-  display_name: "Soft Skills Scenario Author"
-  short_description: "Author and verify bilingual library scenarios"
-  default_prompt: "Use $author-library-scenario to prepare a bilingual example for a Soft Skills skeleton and preview it without saving or publishing."
